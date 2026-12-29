@@ -3,5 +3,8 @@
     "rules": "firestore.rules",
     "indexes": "firestore.indexes.json"
   },
-  "emulators": { "firestore": { "port": 8081 } }
+  "emulators": {
+    "auth": { "port": 9099 },
+    "firestore": { "port": 8081 }
+  }
 }

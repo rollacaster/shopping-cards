@@ -8,6 +8,7 @@
 /node_modules/
 /classes/
 /resources/.creds.edn
+/resources/.google-oauth-creds
 /.shadow-cljs/
 /resources/public/js/
 /.clerk/

@@ -9,4 +9,8 @@
        :messagingSenderId "235874496901"
        :appId "1:235874496901:web:dd7f231adee24e4b8f54ec"})
 
-(def app (firebase/initializeApp firebaseConfig))
+(def app
+  (firebase/initializeApp
+   (if goog.DEBUG
+     #js {:projectId "demo-shopping-cards" :apiKey "demo-shopping-cards"}
+     firebaseConfig)))

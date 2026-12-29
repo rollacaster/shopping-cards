@@ -50,3 +50,21 @@ Building =shopping-cards= took me about 40 hours.
 [[./images/recipes.png]]
 [[./images/ingredients.png]]
 
+
+** Local development
+Install Node.js, the Firebase CLI, Java 21+, Clojure CLI and Babashka.
+Run =npm ci= followed by =bb dev=. Open http://localhost:3001 and sign in
+with =demo@example.test= and =local-demo=. The development build uses the
+=demo-shopping-cards= project on loopback (Auth 9099, Firestore 8081).
+Each start creates a fresh sample household. Changes disappear on shutdown.
+The demo account uses a household UID to exercise the same Firestore rules.
+Run =bb test= with Chrome installed to run the browser tests.
+
+** Production scraper
+Only the standalone Node scraper needs production credentials. Run
+=bb configure-scraper= in a private terminal after rotating the password.
+It preserves the Drive settings and stores =:firebase-email= and
+=:firebase-password= in the gitignored, owner-only =resources/.creds.edn=
+as plaintext. Restart the scraper after changing this file.
+Google Drive imports also need =:drive-client-id= and =:drive-client-secret=
+in that map. Never put these values in browser code or commit the token cache.

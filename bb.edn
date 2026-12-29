@@ -1,10 +1,14 @@
 {:paths ["scripts"]
  :tasks
- {dev (run '-dev {:parallel true})
-  -dev {:depends [dev:emulator dev:fe dev:test]}
-  dev:fe (clojure "-Mdev:test" "-J-XX:-OmitStackTraceInFastThrow")
-  dev:test (clojure "-M:serve :port 3003 :dir \"./target/test/browser\"")
-  dev:emulator (shell "npx firebase emulators:start --import=./dir")
+ {dev (shell "firebase" "emulators:exec" "--project" "demo-shopping-cards"
+             "--only" "auth,firestore" "--ui" "bb dev:ready")
+  dev:ready (do (shell "node scripts/seed.cjs")
+                (run '-dev {:parallel true}))
+  -dev {:depends [dev:fe dev:test]}
+  dev:fe (clojure "-J-XX:-OmitStackTraceInFastThrow" "-M:dev:test")
+  dev:test (clojure "-M:serve" ":port" "3003" ":dir" "./target/test/browser")
+  configure-scraper {:requires ([configure-scraper :as scraper])
+                     :task (scraper/configure!)}
   test {:requires ([test-fe :as test-fe])
         :task (test-fe/run-test-suite!)}
   release (shell "npx" "shadow-cljs" "release" "app")}}

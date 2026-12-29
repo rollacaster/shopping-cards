@@ -6,7 +6,9 @@
             [fs :as fs]
             [http]))
 
-(def creds-file (edn/read-string (.toString (fs/readFileSync "resources/.creds.edn"))))
+(def creds-file
+  (when (fs/existsSync "resources/.creds.edn")
+    (edn/read-string (fs/readFileSync "resources/.creds.edn" "utf8"))))
 (def oauth-creds-path "resources/.google-oauth-creds")
 (def oauth-creds
   (try

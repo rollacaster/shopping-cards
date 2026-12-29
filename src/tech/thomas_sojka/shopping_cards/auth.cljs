@@ -4,7 +4,11 @@
             [reagent.core :as r]
             [tech.thomas-sojka.shopping-cards.firebase :as firebase]))
 
-(def auth (auth/getAuth firebase/app))
+(def auth
+  (let [instance (auth/getAuth firebase/app)]
+    (when goog.DEBUG
+      (auth/connectAuthEmulator instance "http://127.0.0.1:9099"))
+    instance))
 
 (defonce user (r/atom :loading))
 (defn user-sync []
@@ -29,8 +33,3 @@
 (reg-event-fx :auth/logged-in
   (fn []
     {:app/push-state [:route/main]}))
-
-(comment
-  (auth/signInWithEmailAndPassword auth "thsojka@web.de" "test123")
-
-  (auth/signOut auth))

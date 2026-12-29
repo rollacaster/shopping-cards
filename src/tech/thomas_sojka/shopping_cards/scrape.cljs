@@ -31,14 +31,20 @@
                          "https://www.googleapis.com/auth/drive.file"]}))
 
 (def app (firebase/initializeApp firebaseConfig))
-(def auth (auth/getAuth firebase/app))
-(def db (.getFirestore firestore firebase/app))
+(def auth (auth/getAuth app))
+(def db (firestore/getFirestore app))
 (set! js/DOMParser (.-DOMParser (js/require "xmldom")))
 (def ingredients (atom []))
 
+(defn- sign-in! []
+  (let [{:keys [firebase-email firebase-password]} creds-file]
+    (when (or (str/blank? firebase-email) (str/blank? firebase-password))
+      (throw (js/Error. "Set :firebase-email and :firebase-password in resources/.creds.edn")))
+    (auth/signInWithEmailAndPassword auth firebase-email firebase-password)))
+
 (defn load-ingredients []
   (if (empty? @ingredients)
-    (-> (auth/signInWithEmailAndPassword auth "thsojka@web.de" "test123")
+    (-> (sign-in!)
         (.then (fn []
                  (-> (firestore/getDocs (firestore/collection db "ingredients"))
                      (.then (fn [snapshot]
