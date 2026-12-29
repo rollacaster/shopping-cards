@@ -1,5 +1,5 @@
 (ns tech.thomas-sojka.shopping-cards.views.ingredient-add
-  (:require [re-frame.core :refer [dispatch]]
+  (:require [re-frame.core :refer [dispatch subscribe]]
             [reagent.core :as r]
             [tech.thomas-sojka.shopping-cards.components :as c]
             [tech.thomas-sojka.shopping-cards.specs :as specs]))
@@ -24,9 +24,11 @@
            :on-change #(reset! ingredient-category (keyword (str "ingredient-category/" ^js  (.-target.value %))))}
           (map (fn [category] ^{:key category} [:option {:value category} (name category)])
                specs/ingredient-categorys)]]
-        [c/button
-         {:type "button"
-          :on-click #(dispatch [:ingredients/add
-                                {:ingredient/name @ingredient-name
-                                 :ingredient/category @ingredient-category}])}
-         "Hinzufügen"]]])))
+        (if-let [problem @(subscribe [:ingredients/add-problem @ingredient-name])]
+          [:p {:role "status"} problem]
+          [c/button
+           {:type "button"
+            :on-click #(dispatch [:ingredients/add
+                                  {:ingredient/name @ingredient-name
+                                   :ingredient/category @ingredient-category}])}
+           "Hinzufügen"])]])))
