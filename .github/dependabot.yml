@@ -1,0 +1,8 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+    # Keep security fixes enabled without opening routine version bumps.
+    open-pull-requests-limit: 0
