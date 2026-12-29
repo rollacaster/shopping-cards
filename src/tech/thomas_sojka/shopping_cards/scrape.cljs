@@ -33,7 +33,7 @@
 (def app (firebase/initializeApp firebaseConfig))
 (def auth (auth/getAuth app))
 (def db (firestore/getFirestore app))
-(set! js/DOMParser (.-DOMParser (js/require "xmldom")))
+(set! js/DOMParser (.-DOMParser (js/require "@xmldom/xmldom")))
 (def ingredients (atom []))
 
 (defn- sign-in! []

@@ -52,7 +52,7 @@ Building =shopping-cards= took me about 40 hours.
 
 
 ** Local development
-Install Node.js, the Firebase CLI, Java 21+, Clojure CLI and Babashka.
+Install Node.js 24.12+, the Firebase CLI, Java 21+, Clojure CLI and Babashka.
 Run =npm ci= followed by =bb dev=. Open http://localhost:3001 and sign in
 with =demo@example.test= and =local-demo=. The development build uses the
 =demo-shopping-cards= project on loopback (Auth 9099, Firestore 8081).

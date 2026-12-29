@@ -3,6 +3,7 @@
 /.creds.edn
 /target/test/browser/cljs-runtime
 /target/test/browser/js
+/target/test/browser/css/test.css
 /target/test/browser/index.html
 /target/test/browser/karma.js
 /node_modules/

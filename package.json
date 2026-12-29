@@ -1,22 +1,24 @@
 {
   "dependencies": {
+    "@xmldom/xmldom": "^0.9.12",
     "date-fns": "^2.28.0",
-    "firebase": "^10.6.0",
-    "puppeteer": "^13.1.2",
+    "firebase": "^13.5.1",
     "react": "^17.0.2",
     "react-beautiful-dnd": "^13.1.1",
     "react-dom": "^17.0.2",
-    "react-tooltip": "^5.26.0",
-    "xmldom": "^0.6.0"
+    "react-tooltip": "^5.26.0"
   },
   "devDependencies": {
     "@testing-library/dom": "^9.3.3",
     "karma": "^6.3.16",
     "karma-chrome-launcher": "^3.1.0",
     "karma-cljs-test": "^0.1.0",
-    "shadow-cljs": "^2.16.12"
+    "shadow-cljs": "^3.7.1"
   },
   "msw": {
     "workerDirectory": "target/test/browser"
+  },
+  "engines": {
+    "node": ">=24.12.0"
   }
 }
