@@ -81,7 +81,7 @@
                    [components/spinner]]
          :noauth [(:view (:data route)) route]
          [(:view (:data route)) route])]]
-     (when (and shopping-entries? (or (= route-name :route/main) (= route-name :route/shoppping-list)))
+     (when (#{:route/main :route/shoppping-list} route-name)
        [:nav.fixed.bottom-0.w-100
         [:ul.flex.list.pl0.ma0
 
