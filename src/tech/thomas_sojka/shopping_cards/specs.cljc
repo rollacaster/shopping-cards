@@ -3,30 +3,66 @@
 
 (s/def :app/id (s/and string? #(> (count %) 0)))
 
-(def ingredient-categorys
-  #{:ingredient-category/obst
-    :ingredient-category/gemüse
-    :ingredient-category/gewürze
-    :ingredient-category/tiefkühl
-    :ingredient-category/brot&co
-    :ingredient-category/müsli&co
-    :ingredient-category/konserven
-    :ingredient-category/beilage
-    :ingredient-category/backen
-    :ingredient-category/fleisch
-    :ingredient-category/wursttheke
-    :ingredient-category/milch&co
-    :ingredient-category/käse&co
-    :ingredient-category/süßigkeiten
-    :ingredient-category/eier
-    :ingredient-category/getränke
-    :ingredient-category/kosmetik})
+(def shop-categories
+  [[:ingredient-category/obst "Obst"]
+   [:ingredient-category/gemüse "Gemüse"]
+   [:ingredient-category/getränke "Getränke"]
+   [:ingredient-category/tiefkühl "Tiefkühl"]
+   [:ingredient-category/brot&co "Brot & Co."]
+   [:ingredient-category/international "International"]
+   [:ingredient-category/konserven "Konserven"]
+   [:ingredient-category/gewürze "Gewürze"]
+   [:ingredient-category/kaffee "Kaffee"]
+   [:ingredient-category/müsli&co "Müsli & Co."]
+   [:ingredient-category/kühlregal-1 "Kühlregal 1"]
+   [:ingredient-category/nudeln "Nudeln"]
+   [:ingredient-category/hygiene "Hygiene"]
+   [:ingredient-category/reinigung "Reinigung"]
+   [:ingredient-category/käse&co "Käse"]
+   [:ingredient-category/süßigkeiten "Süßigkeiten"]
+   [:ingredient-category/milch&co "Milchprodukte"]])
 
+(def kitchen-locations
+  [["cupboard" "Schrank"]
+   ["fridge" "Kühlschrank"]
+   ["above-oven" "Über dem Ofen"]
+   ["in-oven" "Im Ofen"]
+   ["freezer" "Gefrierfach"]
+   ["under-sink" "Unterspüle"]
+   ["fruit-bowl" "Obstschale"]
+   ["spice-compartment" "Gewürzfach"]])
+
+(defn custom-group? [id]
+  (boolean (and (string? id) (re-matches #"custom-[0-9a-f-]{36}" id))))
+
+(s/def :ingredient/kitchen-location
+  (s/or :default (set (map first kitchen-locations)) :custom custom-group?))
+
+(def category-labels (into {} shop-categories))
+
+(def ingredient-categorys
+  (into #{:ingredient-category/beilage
+          :ingredient-category/backen :ingredient-category/fleisch
+          :ingredient-category/wursttheke :ingredient-category/eier
+          :ingredient-category/kosmetik}
+        (keys category-labels)))
+
+(defn check-pantry? [{:ingredient/keys [category check-pantry?]}]
+  (if (some? check-pantry?)
+    check-pantry?
+    (not (#{:ingredient-category/backen :ingredient-category/gewürze} category))))
+
+(s/def :ingredient/check-pantry? boolean?)
+(s/def :ingredient/category-reviewed? boolean?)
 (s/def :ingredient/id :app/id)
-(s/def :ingredient/category ingredient-categorys)
+(s/def :ingredient/category
+  (s/or :default ingredient-categorys
+        :custom #(and (keyword? %) (= "ingredient-category" (namespace %))
+                      (custom-group? (name %)))))
 (s/def :ingredient/name string?)
 (s/def :ingredient/ingredient (s/keys :req [:ingredient/id :ingredient/name
-                                            :ingredient/category]))
+                                            :ingredient/category]
+                                    :opt [:ingredient/kitchen-location :ingredient/check-pantry? :ingredient/category-reviewed?]))
 (s/def :ingredient/ingredients (s/coll-of :ingredient/ingredient))
 
 (s/def :cooked-with/ingredient :ingredient/id)

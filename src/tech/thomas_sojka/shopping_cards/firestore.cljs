@@ -5,15 +5,7 @@
             [re-frame.core :refer [dispatch reg-fx]]
             [tech.thomas-sojka.shopping-cards.firebase :as firebase]))
 
-(def db (atom nil))
-
-(defn- add-docs [data path id on-success on-failure spec]
-  {:pre [(s/valid? spec data)]}
-  (doseq [d data]
-      (-> (firestore/setDoc (firestore/doc (firestore/collection @db path) (id d))
-                            (->js d))
-          (.then (fn [] (when on-success (dispatch (conj on-success d)))))
-          (.catch (fn [err] (when on-failure (dispatch (conj on-failure err))))))))
+(defonce db (atom nil))
 
 (defn init []
   (reset! db (.getFirestore firestore firebase/app))
@@ -26,11 +18,23 @@
 (defn delete-doc [path id]
   (firestore/deleteDoc (firestore/doc @db path id)))
 
+(defn commit-batch! [database {:keys [sets updates merges]}]
+  (let [batch (firestore/writeBatch database)]
+    (doseq [[path id data] sets]
+      (.set batch (firestore/doc database path id) (->js data)))
+    ;; Firestore update paths reject slashes in literal ingredient field names.
+    (doseq [[path id fields] merges]
+      (.set batch (firestore/doc database path id) (->js fields) #js {:merge true}))
+    (doseq [[path id fields] updates]
+      (.update batch (firestore/doc database path id) (->js fields)))
+    (.commit batch)))
 
-
-(reg-fx :firestore/add-docs
-  (fn [{:keys [path data id on-success on-failure spec]}]
-    (add-docs data path id on-success on-failure spec)))
+(reg-fx :firestore/write-batch
+  (fn [{:keys [on-success on-failure] :as writes}]
+    (-> (js/Promise.resolve)
+        (.then #(commit-batch! @db writes))
+        (.then (fn [] (dispatch on-success))
+               (fn [error] (dispatch (conj on-failure error)))))))
 
 (reg-fx :firestore/add-doc
   (fn [{:keys [path data on-success on-failure spec key]}]

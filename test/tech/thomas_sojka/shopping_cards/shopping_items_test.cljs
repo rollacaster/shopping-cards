@@ -42,3 +42,28 @@
             {:shopping-item/ingredient-id "bbaba432-0330-4043-90c6-3d3df2fac57b",
              :shopping-item/content "1 Onion",
              :shopping-item/status :open}]))))
+
+(deftest shopping-list-batch
+  (let [cofx {:db {:app/loading false}
+              :meals-without-shopping-list [{:id "lunch"} {:id "dinner"}]}
+        event [:shopping-item/create {:items [["a" "Onion"] ["b" "Carrot"]]
+                                      :selected-items #{"a"}}]
+        {:keys [db] batch :firestore/write-batch} (sut/create-effects cofx event)
+        [[path id item]] (:sets batch)]
+    (is (:app/loading db))
+    (is (nil? (sut/create-effects (assoc cofx :db db) event)))
+    (is (= 1 (count (:sets batch))))
+    (is (= "shopping-items" path))
+    (is (= id (:shopping-item/id item)))
+    (is (= "a" (:shopping-item/ingredient-id item)))
+    (is (= [["meal-plans" "lunch" {:shopping-list true}]
+            ["meal-plans" "dinner" {:shopping-list true}]]
+           (:updates batch)))))
+
+(deftest all-ingredients-in-stock
+  (let [effects (sut/create-effects {:db {} :meals-without-shopping-list [{:id "lunch"}]}
+                                    [:shopping-item/create {:items [["a" "Onion"]]
+                                                            :selected-items #{}}])]
+    (is (empty? (get-in effects [:firestore/write-batch :sets])))
+    (is (= [["meal-plans" "lunch" {:shopping-list true}]]
+           (get-in effects [:firestore/write-batch :updates])))))

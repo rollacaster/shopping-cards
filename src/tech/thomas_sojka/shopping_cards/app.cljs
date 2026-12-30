@@ -16,6 +16,7 @@
  (fn [{:keys [db]} [_ now]]
    {:db (assoc db :app/start-of-week (startOfDay now))
     :dispatch-n [[:bank-holidays/init]
+                 [:orders/load]
                  [:ingredients/load now]
                  [:shopping-item/load]]}))
 

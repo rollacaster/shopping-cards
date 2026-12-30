@@ -209,3 +209,127 @@
     fill: #1a202c;
   }
 }
+
+/* Kitchen and shop order editor */
+.order-editor {max-width: 46rem; margin: auto; padding: 0 12px 64px; color: #293545;}
+.order-toolbar {position: sticky; top: 0; z-index: 1; background: #edf2f7; padding: 14px 0 10px;}
+.order-actions, .order-hint, .order-row, .order-tabs {display: flex; align-items: center;}
+.order-actions, .order-hint {justify-content: space-between; gap: 6px;}
+.order-editor button {border: none; cursor: pointer; font: inherit; color: inherit; background: transparent;}
+.order-editor button:disabled {cursor: default; opacity: .4;}
+.order-tabs {background: #dce3eb; padding: 4px; border-radius: 10px;}
+.order-tabs button, .order-editor .order-save {font-weight: 600; padding: 11px clamp(9px, 3vw, 22px); border-radius: 7px;}
+.order-tabs button[aria-pressed=true] {background: white; box-shadow: 0 1px 4px #24364e24;}
+.order-editor .order-save {background: #a63e0b; color: white; min-height: 44px;}
+.order-hint {font-size: 13px; margin: 11px 3px 0; color: #48566a; flex-wrap: wrap;}
+.order-editor .order-reset {text-decoration: underline; padding: 0;}
+.order-list {margin: 0; padding: 0; list-style: none; border-radius: 10px; background: white;}
+.order-row {background: white; border-bottom: 1px solid #e1e6ec; padding: 4px 6px; min-height: 64px;}
+.order-row.moving {background: #fff3e5; box-shadow: 0 6px 20px #21304633; border-radius: 8px;}
+.order-grip, .order-editor .order-step {display: grid; place-items: center; width: 42px; height: 44px; flex: none; color: #506075;}
+.order-grip {cursor: grab;}
+.order-editor .order-step {font-size: 23px; border-radius: 7px;}
+.order-step:hover:enabled, .order-grip:hover {background: #edf2f7;}
+.order-number {font-size: 13px; min-width: 32px; color: #617185; font-variant-numeric: tabular-nums;}
+.order-name {flex: 1; overflow-wrap: anywhere; min-width: 0;}
+.order-name small {display: block; color: #52647a; margin-top: 4px;}
+@media (max-width: 420px) {
+  .order-actions {font-size: 14px;}
+  .order-number {min-width: 26px;}
+  .order-editor {padding-inline: 8px;}
+}
+
+.order-sections {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+  margin-top: 10px;
+}
+.order-sections select {
+  min-width: 0;
+  color: inherit;
+  background: white;
+  border: 1px solid #c5ceda;
+  border-radius: 7px;
+  padding: 8px;
+  font-size: 16px;
+  min-height: 44px;
+}
+.order-sections select:only-child {grid-column: 1 / -1;}
+
+.order-sections button {font-size: 14px; text-decoration: underline; min-height: 44px;}
+.order-check {width: 20px; height: 20px; margin: 0 10px 0 4px; accent-color: #a63e0b; cursor: pointer;}
+.order-row.selected {
+  background: #fff0df;
+  box-shadow: inset 4px 0 #a63e0b;
+}
+
+.category-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  padding: 12px;
+}
+.category-row select {
+  min-width: 0;
+  background: white;
+  color: inherit;
+  font-size: 16px;
+  padding: 8px;
+  border: 1px solid #c5ceda;
+  border-radius: 7px;
+  min-height: 44px;
+}
+.order-editor .category-confirm {
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid #c5ceda;
+  border-radius: 7px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #85400f;
+}
+.order-editor .category-confirm:hover:enabled {background: #fff0df;}
+.order-editor .category-confirm[aria-pressed=true] {
+  background: #a63e0b;
+  color: white;
+}
+.pantry-check {
+  grid-column: 2;
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+}
+@media (max-width: 480px) {
+  .category-row {grid-template-columns: 1fr;}
+  .pantry-check {grid-column: 1;}
+  .order-tabs button {padding-inline: 6px;}
+}
+
+.order-sections button[aria-pressed=true] {
+  background: white;
+  border-radius: 7px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.order-subtabs {display: flex;}
+.order-subtabs button {flex: 1; padding-inline: 4px;}
+.group-name {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid #c5ceda;
+  border-radius: 7px;
+  padding: 10px;
+  font-size: 16px;
+  color: inherit;
+}
+.order-editor .group-add {
+  width: 100%;
+  margin-top: 10px;
+  min-height: 44px;
+  background: white;
+  border-radius: 7px;
+  font-weight: 600;
+  color: #85400f;
+}

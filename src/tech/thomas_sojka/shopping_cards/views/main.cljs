@@ -56,6 +56,11 @@
                  :title "Rezepte"
                  :active? (= route-name :route/edit-recipes)
                  :on-click toggle-menu}]
+      (when (map? @user)
+        [nav-link {:link (rfe/href :route/sort-ingredients)
+                   :title "Zutaten sortieren"
+                   :active? (= route-name :route/sort-ingredients)
+                   :on-click toggle-menu}])
       [nav-link {:title "Logout"
                  :on-click (fn []
                              (auth/signOut auth)

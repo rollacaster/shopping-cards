@@ -1,23 +1,9 @@
 (ns tech.thomas-sojka.shopping-cards.ingredients-processing
-  (:require [clojure.string :as str]))
+  (:require [tech.thomas-sojka.shopping-cards.specs :as specs]
+            [tech.thomas-sojka.shopping-cards.ingredient-order :refer [orders]]
+            [clojure.string :as str]))
 
-(def penny-order
-  [:ingredient-category/obst
-   :ingredient-category/gemüse
-   :ingredient-category/gewürze
-   :ingredient-category/tiefkühl
-   :ingredient-category/brot&co
-   :ingredient-category/müsli&co
-   :ingredient-category/konserven
-   :ingredient-category/beilage
-   :ingredient-category/backen
-   :ingredient-category/fleisch
-   :ingredient-category/wursttheke
-   :ingredient-category/milch&co
-   :ingredient-category/käse&co
-   :ingredient-category/süßigkeiten
-   :ingredient-category/eier
-   :ingredient-category/getränke])
+(def penny-order (vec (distinct (concat (map first specs/shop-categories) (:penny-categories orders)))))
 
 (defn- ingredient-text [ingredients]
   (let [no-unit?

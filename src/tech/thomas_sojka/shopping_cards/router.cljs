@@ -55,15 +55,15 @@
            ["/shopping-list" {:name :route/shoppping-list
                               :title "Einkaufsliste"
                               :view shopping-list/main}]
+           ["/sort-ingredients" {:name :route/sort-ingredients
+                                 :title "Zutaten sortieren"
+                                 :view sort-ingredients/main}]
            ["/add-item" {:name :route/add-item
                          :title "Artikel hinzufügen"
                          :view add-item/main}]]
     goog.DEBUG (conj ["/clean-amount-desc" {:name :route/temp
                                             :title "Clean amount desc"
-                                            :view clean-amount-desc/main}])
-    goog.DEBUG (conj ["/sort-ingredients" {:name :route/sort-ingredients
-                                           :title "Sort ingredients"
-                                           :view sort-ingredients/main}])))
+                                            :view clean-amount-desc/main}])))
 (defn init []
   (rfe/start!
    (rf/router routes {:data {:coercion rss/coercion}})

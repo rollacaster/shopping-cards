@@ -37,4 +37,4 @@
           [c/footer {:on-click #(dispatch [:shopping-item/create
                                            {:items items
                                             :selected-items @selected-items}])
-                     :app/loading loading}]]]))))
+                     :loading loading}]]]))))

@@ -23,13 +23,16 @@
                                           :email (.-email firebase-user)
                                           :photoURL (.-photoURL firebase-user)}))
                                (do
-                                 (dispatch [:auth/logged-out])
+                                 (dispatch [:auth/logged-out (= "#/sort-ingredients" js/location.hash)])
                                  (reset! user :noauth))))))
 
 (reg-event-fx :auth/logged-out
-  (fn []
-    {:app/push-state [:route/login]}))
+  (fn [{:keys [db]} [_ sorter?]]
+    {:db (assoc (dissoc db :orders/drafts :orders/result :orders/saved :orders/status)
+                :auth/return-to-sorter sorter?)
+     :app/push-state [:route/login]}))
 
 (reg-event-fx :auth/logged-in
-  (fn []
-    {:app/push-state [:route/main]}))
+  (fn [{:keys [db]}]
+    {:db (dissoc db :auth/return-to-sorter)
+     :app/push-state [(if (:auth/return-to-sorter db) :route/sort-ingredients :route/main)]}))

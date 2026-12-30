@@ -68,3 +68,21 @@ It preserves the Drive settings and stores =:firebase-email= and
 as plaintext. Restart the scraper after changing this file.
 Google Drive imports also need =:drive-client-id= and =:drive-client-secret=
 in that map. Never put these values in browser code or commit the token cache.
+
+** Ingredient order
+Open =#/sort-ingredients= or choose "Zutaten sortieren" from the menu.
+In "Küche", assign storage locations with "Orte zuweisen", then use
+"Küche sortieren" to arrange each location for the pantry checklist.
+In "Kategorien", review the existing
+ingredients and save their store categories. "Vorräte prüfen" controls pantry
+inclusion independently. Until review, Backen and Gewürze remain excluded.
+In "Sortieren", choose a category and arrange its reviewed ingredients.
+Use "Sortieren" → "Kategorien ordnen" or "Küche" → "Orte ordnen" to add,
+rename and reorder groups. The shared group settings use the Firestore
+documents =ingredient-orders/penny-groups= and =ingredient-orders/kitchen-groups=.
+Drag the handles or use the arrows. "Speichern" saves only the current tab.
+Unsaved edits survive tab switches but are lost when the page reloads.
+Both household members share the Firestore documents =ingredient-orders/kitchen=
+and =ingredient-orders/penny=. Each save replaces the order for that tab.
+Until the first save, defaults come from =resources/ingredient-order.edn=.
+Unreviewed ingredients appear first, followed by the store categories in route order.
