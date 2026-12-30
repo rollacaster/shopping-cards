@@ -1,29 +1,39 @@
 (ns tech.thomas-sojka.shopping-cards.meal-plans
-  (:require ["date-fns" :refer (addDays startOfDay isAfter addDays isEqual)]
-            [re-frame.core :refer [reg-event-db reg-event-fx reg-sub reg-sub]]
+  (:require ["date-fns" :refer [addDays format startOfDay isAfter isEqual]]
+            [re-frame.core :refer [reg-event-db reg-event-fx reg-sub]]
             [tech.thomas-sojka.shopping-cards.recipes :as recipe]))
 
 (def firestore-path "meal-plans")
 
-(reg-event-fx :meal/add
-  (fn [_ [_ meal]]
-    (let [new-id (str (random-uuid))]
-      {:firestore/add-doc {:path firestore-path
-                           :key new-id
+(defn- slot-id [{:keys [date type]}]
+  (str (format date "yyyy-MM-dd") "-" (name type)))
+
+(defn add-meal [{:keys [db]} [_ meal]]
+  (let [slot (slot-id meal)]
+    (when-not (or (contains? (:meal/pending db) slot)
+                  (some #(= slot (slot-id %)) (:meals db)))
+      {:db (update db :meal/pending (fnil conj #{}) slot)
+       :firestore/add-doc {:path firestore-path
+                           :key slot
                            :data (-> meal
-                                     (assoc :id new-id)
+                                     (assoc :id slot)
                                      (update :recipe dissoc :recipe/ingredients))
-                           :on-success [:meal/add-success]
-                           :on-failure [:meal/add-failure]
+                           :on-success [:meal/add-success slot]
+                           :on-failure [:meal/add-failure slot]
                            :spec :meal-plan/meal}})))
 
+(reg-event-fx :meal/add add-meal)
+
 (reg-event-fx :meal/add-success
-  (fn []
-    {:app/push-state [:route/main]}))
+  (fn [{:keys [db]} [_ slot]]
+    {:db (update db :meal/pending disj slot)
+     :app/push-state [:route/main]}))
 
 (reg-event-fx :meal/add-failure
-  (fn [{:keys [db]}]
-    {:db (assoc db :app/error "Fehler: Speichern fehlgeschlagen")
+  (fn [{:keys [db]} [_ slot]]
+    {:db (-> db
+             (update :meal/pending disj slot)
+             (assoc :app/error "Fehler: Speichern fehlgeschlagen"))
      :app/timeout {:id :app/error-removal
                    :event [:app/remove-error]
                    :time 2000}}))
