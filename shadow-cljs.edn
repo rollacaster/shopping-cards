@@ -1,6 +1,6 @@
 ;; shadow-cljs configuration
 {:deps true
- :dev-http {3001 {:root "public/"}}
+ :dev-http {3001 {:host "127.0.0.1" :root "public/"}}
  :nrepl {:port 9003}
  :builds
  {:app {:target :browser
