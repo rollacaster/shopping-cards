@@ -86,3 +86,25 @@
     (is (= draft (take 3 options)))
     (is (= ["b" "c" "a"] (sut/ordered-ids "kitchen" ["a" "b" "c"] ingredients options)))
     (is (= ["a" "b" "c"] (sut/ordered-ids "penny" ["a" "b" "c"] ingredients)))))
+
+(deftest ingredient-shop-changes
+  (let [default-item {:ingredient/id "a" :ingredient/category :ingredient-category/gemüse}
+        rewe-item {:ingredient/id "b" :ingredient/category :ingredient-category/gemüse
+                   :ingredient/shop "rewe"}]
+    (is (= {"a" {:ingredient/shop "rewe"}}
+           (sut/set-shop-change {} default-item "rewe")))
+    (is (= {}
+           (sut/set-shop-change {"a" {:ingredient/shop "rewe"}} default-item "penny")))
+    (is (= {"b" {:ingredient/shop "penny"}}
+           (sut/set-shop-change {} rewe-item "penny")))
+    (is (= {"a" {:ingredient/category :ingredient-category/obst :ingredient/shop "netto"}}
+           (sut/set-shop-change {"a" {:ingredient/category :ingredient-category/obst}}
+                                default-item "netto")))
+    (let [changes {"a" {:ingredient/shop "amazon"} "b" {:ingredient/shop "penny"}}
+          state {:orders/drafts {"categories" changes} :ingredients [default-item rewe-item]}
+          {:keys [merges]} (:firestore/write-batch (sut/save-categories {:db state} [:categories/save "categories"]))
+          updated (sut/update-categories state "categories" changes)]
+      (is (= [["ingredients" "a" {:ingredient/shop "amazon"}]
+              ["ingredients" "b" {:ingredient/shop "penny"}]]
+             merges))
+      (is (= ["amazon" "penny"] (mapv specs/shop (:ingredients updated)))))))

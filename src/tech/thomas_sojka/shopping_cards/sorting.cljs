@@ -130,6 +130,16 @@
    :ingredient/category-reviewed? true
    :ingredient/check-pantry? (specs/check-pantry? ingredient)})
 
+(defn set-shop-change [changes ingredient next-shop]
+  (let [id (:ingredient/id ingredient)
+        current (get changes id)
+        next-fields (if (= next-shop (specs/shop ingredient))
+                      (dissoc current :ingredient/shop)
+                      (assoc (or current {}) :ingredient/shop next-shop))]
+    (if (seq next-fields)
+      (assoc changes id next-fields)
+      (dissoc changes id))))
+
 (defn save-categories [{:keys [db]} [_ mode]]
   (let [changes (get-in db [:orders/drafts mode])]
     (when (and (seq changes) (not= :saving (get-in db [:orders/result mode])))

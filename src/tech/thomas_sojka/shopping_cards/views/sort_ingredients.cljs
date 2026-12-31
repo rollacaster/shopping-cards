@@ -37,10 +37,12 @@
              :aria-label (str label " nach " direction)
              :on-click #(move! index target)} arrow])]))]))
 
-(defn- ingredient-name [{:ingredient/keys [name category]} recipes]
+(defn- ingredient-name [{:ingredient/keys [name category shop]} recipes]
   [:div.order-name
    [:strong name]
    [:small (some-> category cljs.core/name str/capitalize)
+    (when (and shop (not= shop specs/default-shop))
+      (str " · " (specs/shop-labels shop)))
     (when (seq recipes)
       [:span {:title (str/join ", " recipes)}
        (str " · " (count recipes) (if (= 1 (count recipes)) " Rezept" " Rezepte"))])]])
@@ -63,7 +65,8 @@
   (let [{:ingredient/keys [id name category]} ingredient
         fields (changes id)
         chosen (or (:ingredient/category fields) (when (:ingredient/category-reviewed? ingredient) category))
-        pantry? (specs/check-pantry? (merge ingredient fields))]
+        pantry? (specs/check-pantry? (merge ingredient fields))
+        shop (or (:ingredient/shop fields) (specs/shop ingredient))]
     [:li.order-row.category-row {:class (when fields "selected")}
      [:div.order-name
       [:strong name]
@@ -73,8 +76,9 @@
                :disabled saving? :value (or (some-> chosen cljs.core/name) "")
                :on-change (fn [event]
                             (let [next (keyword "ingredient-category" (.. event -target -value))]
-                              (edit! (assoc changes id (assoc (sorting/category-fields ingredient next)
-                                                              :ingredient/check-pantry? pantry?)))))}
+                              (edit! (assoc changes id (merge fields
+                                                              (assoc (sorting/category-fields ingredient next)
+                                                                     :ingredient/check-pantry? pantry?))))))}
       [:option {:value "" :disabled true} "Kategorie wählen …"]
       (for [[key label] options]
         ^{:key key} [:option {:value (cljs.core/name key)} label])
@@ -85,14 +89,23 @@
         {:type "button" :disabled saving?
          :aria-pressed (= chosen category)
          :aria-label (str "Kategorie ist okay für " name)
-         :on-click #(edit! (assoc changes id (assoc (sorting/category-fields ingredient category)
-                                                    :ingredient/check-pantry? pantry?)))}
+         :on-click #(edit! (assoc changes id (merge fields
+                                                    (assoc (sorting/category-fields ingredient category)
+                                                           :ingredient/check-pantry? pantry?))))}
         "Kategorie ist okay"])
+     [:select.shop-select
+      {:aria-label (str "Laden für " name)
+       :disabled saving? :value shop
+       :on-change (fn [event]
+                    (edit! (sorting/set-shop-change changes ingredient (.. event -target -value))))}
+      (for [[key label] specs/shops]
+        ^{:key key} [:option {:value key} label])]
      [:label.pantry-check
       [:input.order-check {:type "checkbox" :checked pantry? :disabled (or saving? (nil? chosen))
                            :on-change #(edit! (assoc changes id
-                                                    (assoc (sorting/category-fields ingredient chosen)
-                                                           :ingredient/check-pantry? (.. % -target -checked))))}]
+                                                    (merge fields
+                                                           (assoc (sorting/category-fields ingredient chosen)
+                                                                  :ingredient/check-pantry? (.. % -target -checked)))))}]
       "Vorräte prüfen"]]))
 
 (defn- review [ingredients changes saving? edit! show-reviewed? options]
@@ -109,7 +122,7 @@
       (when (and (not @show-reviewed?) (seq matching))
         [:button {:disabled saving?
                   :on-click #(edit! (into changes (for [{:ingredient/keys [id category] :as item} matching]
-                                                   [id (sorting/category-fields item category)])))}
+                                                   [id (merge (changes id) (sorting/category-fields item category))])))}
          (str (count matching) " passende übernehmen")])]
      (if (seq visible)
        [:ul.order-list

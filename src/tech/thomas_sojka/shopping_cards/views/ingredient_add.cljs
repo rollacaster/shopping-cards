@@ -9,7 +9,8 @@
         ingredient-name (r/atom (:ingredient-name path))
         ingredient-category (r/atom :ingredient-category/gewürze)
         pantry? (r/atom nil)
-        location (r/atom "")]
+        location (r/atom "")
+        shop (r/atom specs/default-shop)]
     (fn []
       (let [check? (specs/check-pantry? {:ingredient/category @ingredient-category
                                         :ingredient/check-pantry? @pantry?})]
@@ -28,6 +29,12 @@
              :on-change #(reset! ingredient-category (keyword (str "ingredient-category/" ^js  (.-target.value %))))}
             (for [[category label] @(subscribe [:orders/options "penny"])]
               ^{:key category} [:option {:value (name category)} label])]]
+          [c/input-box
+           [c/label {:for "ingredient-shop"} "Laden"]
+           [c/select {:value @shop :name "ingredient-shop"
+                      :on-change #(reset! shop (.. % -target -value))}
+            (for [[key label] specs/shops]
+              ^{:key key} [:option {:value key} label])]]
           [c/input-box
            [c/label {:for "kitchen-location"} "Küche"]
            [c/select {:value @location :name "kitchen-location"
@@ -48,5 +55,6 @@
                                              :ingredient/category @ingredient-category
                                              :ingredient/category-reviewed? true
                                              :ingredient/check-pantry? check?}
-                                      (seq @location) (assoc :ingredient/kitchen-location @location))])}
+                                      (seq @location) (assoc :ingredient/kitchen-location @location)
+                                      (not= @shop specs/default-shop) (assoc :ingredient/shop @shop))])}
              "Hinzufügen"])]]))))

@@ -164,6 +164,24 @@
          (remove (fn [{:keys [shopping-item/status]}] (= status :archive)))
          (sort-shopping-items order))))
 
+(defn group-by-shop [entries ingredients]
+  (let [by-id (into {} (map (juxt :ingredient/id identity) ingredients))
+        grouped (group-by #(specs/shop (get by-id (:shopping-item/ingredient-id %)))
+                          entries)]
+    (into []
+          (keep (fn [[shop label]]
+                  (when-let [items (seq (get grouped shop))]
+                    {:shop shop
+                     :label label
+                     :items (vec items)})))
+          specs/shops)))
+
+(reg-sub :shopping-entries/grouped
+  :<- [:shopping-entries]
+  :<- [:ingredients]
+  (fn [[entries ingredients]]
+    (group-by-shop entries (when (sequential? ingredients) ingredients))))
+
 (reg-sub :shopping-entries?
   :<- [:shopping-entries]
   (fn [shopping-entries]

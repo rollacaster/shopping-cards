@@ -4,7 +4,8 @@
             [reagent.core :as r]
             [reitit.frontend.easy :as rfe]
             [tech.thomas-sojka.shopping-cards.components :as c]
-            [tech.thomas-sojka.shopping-cards.ingredients :as ingredients]))
+            [tech.thomas-sojka.shopping-cards.ingredients :as ingredients]
+            [tech.thomas-sojka.shopping-cards.specs :as specs]))
 
 (defn main []
   (let [filter-value (r/atom "")]
@@ -36,12 +37,14 @@
                 [:span (str @filter-value " hinzufügen")]]])
             (doall
              (map-indexed
-              (fn [i {:ingredient/keys [id name]}]
+              (fn [i {:ingredient/keys [id name shop]}]
                 ^{:key id}
                 [:li.mh5-ns.w-100
                  [:button.w-100.bg-transparent.bn.ph4.pv3.pointer.f4.tl
                   {:class [(if (= (mod i 2) 0) "bg-gray-600 white" "bg-orange-300 gray-700")]
-                   :on-click #(dispatch [:shopping-item/add{:ingredient-id id
-                                                            :content name}])}
-                  name]])
+                   :on-click #(dispatch [:shopping-item/add {:ingredient-id id
+                                                             :content name}])}
+                  name
+                  (when (and shop (not= shop specs/default-shop))
+                    [:span.f6.o-70.ml2 (str "(" (specs/shop-labels shop) ")")])]])
               filtered-ingredients)))] ]))))

@@ -4,7 +4,8 @@
             [reagent.core :as r]
             [reitit.frontend.easy :as rfe]
             [tech.thomas-sojka.shopping-cards.components :as c]
-            [tech.thomas-sojka.shopping-cards.dev-utils :as dev-utils]))
+            [tech.thomas-sojka.shopping-cards.dev-utils :as dev-utils]
+            [tech.thomas-sojka.shopping-cards.specs :as specs]))
 
 (defn item-select [{:keys [i id selected? amount on-change]} children]
   [:li.mh5-ns.ph4
@@ -39,20 +40,26 @@
                               (when-not @dev-utils/restarting
                                  (dispatch [:shopping-items/archive])))
     :reagent-render (fn []
-                      (let [entries @(subscribe [:shopping-entries])]
+                      (let [groups @(subscribe [:shopping-entries/grouped])
+                            show-headers? (some #(not= specs/default-shop (:shop %)) groups)]
                         [:<>
-                         [:ul.list.mv0.pt0.pl0
-                          {:style {:padding-bottom 50}}
-                          (map-indexed
-                           (fn [idx {:shopping-item/keys [id ingredient-id content status amount] :as entry}]
-                             ^{:key ingredient-id}
-                             [item-select {:i idx
-                                           :id id
-                                           :entry entry
-                                           :amount amount
-                                           :selected? (= status :done)
-                                           :on-change (fn [selected?]
-                                                        (dispatch [:shopping-item/update (assoc entry :shopping-item/status (if selected? :done :open))]))}
-                              content])
-                           entries)]
+                         [:div {:style {:padding-bottom 50}}
+                          (for [{:keys [shop label items]} groups]
+                            ^{:key shop}
+                            [:section.shop-group
+                             (when show-headers?
+                               [:h2.mh5-ns.ph4.pv2.mv0.f4.fw6.gray-800.bg-gray-300 label])
+                             [:ul.list.mv0.pt0.pl0
+                              (map-indexed
+                               (fn [idx {:shopping-item/keys [id ingredient-id content status amount] :as entry}]
+                                 ^{:key ingredient-id}
+                                 [item-select {:i idx
+                                               :id id
+                                               :entry entry
+                                               :amount amount
+                                               :selected? (= status :done)
+                                               :on-change (fn [selected?]
+                                                            (dispatch [:shopping-item/update (assoc entry :shopping-item/status (if selected? :done :open))]))}
+                                  content])
+                               items)]])]
                          [c/add-button {:href (rfe/href :route/add-item)}]]))}))

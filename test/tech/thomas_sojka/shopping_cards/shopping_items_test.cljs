@@ -67,3 +67,24 @@
     (is (empty? (get-in effects [:firestore/write-batch :sets])))
     (is (= [["meal-plans" "lunch" {:shopping-list true}]]
            (get-in effects [:firestore/write-batch :updates])))))
+
+(deftest group-shopping-list-by-shop
+  (let [ingredients [{:ingredient/id "a" :ingredient/name "Tomaten"}
+                     {:ingredient/id "b" :ingredient/name "Tofu" :ingredient/shop "rewe"}
+                     {:ingredient/id "c" :ingredient/name "Hafermilch" :ingredient/shop "rewe"}
+                     {:ingredient/id "d" :ingredient/name "Tabs" :ingredient/shop "amazon"}
+                     {:ingredient/id "e" :ingredient/name "Brot" :ingredient/shop "penny"}]
+        entries (mapv (fn [id] {:shopping-item/ingredient-id id :shopping-item/content id})
+                      ["b" "a" "d" "e" "c"])]
+    (testing "groups by shop in shop order while preserving Penny item order within each group"
+      (is (= [{:shop "penny" :label "Penny" :items ["a" "e"]}
+              {:shop "rewe" :label "Rewe" :items ["b" "c"]}
+              {:shop "amazon" :label "Amazon" :items ["d"]}]
+             (mapv #(update % :items (partial mapv :shopping-item/ingredient-id))
+                   (sut/group-by-shop entries ingredients)))))
+
+    (testing "defaults all items without a shop to Penny"
+      (is (= [{:shop "penny" :label "Penny" :items ["a" "e"]}]
+             (mapv #(update % :items (partial mapv :shopping-item/ingredient-id))
+                   (sut/group-by-shop (filter #(#{"a" "e"} (:shopping-item/ingredient-id %)) entries)
+                                      ingredients)))))))

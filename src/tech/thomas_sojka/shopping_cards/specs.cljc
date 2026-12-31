@@ -32,6 +32,20 @@
    ["fruit-bowl" "Obstschale"]
    ["spice-compartment" "Gewürzfach"]])
 
+(def shops
+  [["penny" "Penny"]
+   ["rewe" "Rewe"]
+   ["netto" "Netto"]
+   ["amazon" "Amazon"]])
+
+(def default-shop "penny")
+(def shop-labels (into {} shops))
+
+(defn shop [{:ingredient/keys [shop]}]
+  (if (contains? shop-labels shop) shop default-shop))
+
+(s/def :ingredient/shop (set (map first shops)))
+
 (defn custom-group? [id]
   (boolean (and (string? id) (re-matches #"custom-[0-9a-f-]{36}" id))))
 
@@ -62,7 +76,8 @@
 (s/def :ingredient/name string?)
 (s/def :ingredient/ingredient (s/keys :req [:ingredient/id :ingredient/name
                                             :ingredient/category]
-                                    :opt [:ingredient/kitchen-location :ingredient/check-pantry? :ingredient/category-reviewed?]))
+                                    :opt [:ingredient/kitchen-location :ingredient/check-pantry?
+                                          :ingredient/category-reviewed? :ingredient/shop]))
 (s/def :ingredient/ingredients (s/coll-of :ingredient/ingredient))
 
 (s/def :cooked-with/ingredient :ingredient/id)

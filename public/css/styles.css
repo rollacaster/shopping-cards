@@ -300,9 +300,15 @@
   align-items: center;
   font-size: 14px;
 }
+.shop-select {
+  grid-column: 2;
+}
+.shop-group + .shop-group {
+  margin-top: 16px;
+}
 @media (max-width: 480px) {
   .category-row {grid-template-columns: 1fr;}
-  .pantry-check {grid-column: 1;}
+  .pantry-check, .shop-select {grid-column: 1;}
   .order-tabs button {padding-inline: 6px;}
 }
 
