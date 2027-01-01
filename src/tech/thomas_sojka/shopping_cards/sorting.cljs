@@ -31,8 +31,7 @@
 (defn group-key [mode ingredient]
   (if (= mode "kitchen")
     (:ingredient/kitchen-location ingredient)
-    (when (:ingredient/category-reviewed? ingredient)
-      (:ingredient/category ingredient))))
+    (:ingredient/category ingredient)))
 
 (defn reorder [ids from to]
   (if (or (= from to) (not (contains? ids from)) (not (contains? ids to)))
@@ -127,8 +126,19 @@
 
 (defn category-fields [ingredient category]
   {:ingredient/category category
-   :ingredient/category-reviewed? true
    :ingredient/check-pantry? (specs/check-pantry? ingredient)})
+
+(defn set-pantry-change [changes ingredient next-pantry?]
+  (let [id (:ingredient/id ingredient)
+        current (get changes id)
+        ;; A changed category has its own default, so keep the choice explicit.
+        next-fields (if (and (not (:ingredient/category current))
+                             (= next-pantry? (specs/check-pantry? ingredient)))
+                      (dissoc current :ingredient/check-pantry?)
+                      (assoc (or current {}) :ingredient/check-pantry? next-pantry?))]
+    (if (seq next-fields)
+      (assoc changes id next-fields)
+      (dissoc changes id))))
 
 (defn set-shop-change [changes ingredient next-shop]
   (let [id (:ingredient/id ingredient)

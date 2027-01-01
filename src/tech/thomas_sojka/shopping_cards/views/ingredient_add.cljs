@@ -9,11 +9,13 @@
         ingredient-name (r/atom (:ingredient-name path))
         ingredient-category (r/atom :ingredient-category/gewürze)
         pantry? (r/atom nil)
-        location (r/atom "")
+        location (r/atom nil)
         shop (r/atom specs/default-shop)]
     (fn []
-      (let [check? (specs/check-pantry? {:ingredient/category @ingredient-category
-                                        :ingredient/check-pantry? @pantry?})]
+      (let [kitchen-options @(subscribe [:orders/options "kitchen"])
+            selected-location (or @location (ffirst kitchen-options))
+            check? (specs/check-pantry? {:ingredient/category @ingredient-category
+                                         :ingredient/check-pantry? @pantry?})]
         [:div.ph5-ns.flex.flex-column.h-100.pa4
          [:div
           [c/input-box
@@ -37,11 +39,10 @@
               ^{:key key} [:option {:value key} label])]]
           [c/input-box
            [c/label {:for "kitchen-location"} "Küche"]
-           [c/select {:value @location :name "kitchen-location"
+           [c/select {:value (or selected-location "") :name "kitchen-location"
                       :on-change #(reset! location (.. % -target -value))}
-            (cons [:option {:value ""} "Ohne Ort"]
-                  (for [[key label] @(subscribe [:orders/options "kitchen"])]
-                    ^{:key key} [:option {:value key} label]))]]
+            (for [[key label] kitchen-options]
+              ^{:key key} [:option {:value key} label])]]
           [:label.db.mv3
            [:input {:type "checkbox" :checked check?
                     :on-change #(reset! pantry? (.. % -target -checked))}]
@@ -53,8 +54,7 @@
               :on-click #(dispatch [:ingredients/add
                                     (cond-> {:ingredient/name @ingredient-name
                                              :ingredient/category @ingredient-category
-                                             :ingredient/category-reviewed? true
                                              :ingredient/check-pantry? check?}
-                                      (seq @location) (assoc :ingredient/kitchen-location @location)
+                                      (seq selected-location) (assoc :ingredient/kitchen-location selected-location)
                                       (not= @shop specs/default-shop) (assoc :ingredient/shop @shop))])}
              "Hinzufügen"])]]))))

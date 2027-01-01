@@ -59,8 +59,7 @@
 
 (deftest shopping-order-within-categories
   (let [ingredients (for [[id category] [["a" :gemüse] ["b" :obst] ["c" :obst]]]
-                      {:ingredient/id id :ingredient/category (keyword "ingredient-category" (name category))
-                       :ingredient/category-reviewed? true})
+                      {:ingredient/id id :ingredient/category (keyword "ingredient-category" (name category))})
         ids (sut/ordered-ids "penny" ["a" "c" "b"] ingredients)]
     (is (= ["c" "b" "a"] ids))
     (is (= ["b" "c" "a"] (sut/reorder-category ids ["c" "b"] 0 1)))))
@@ -107,4 +106,14 @@
       (is (= [["ingredients" "a" {:ingredient/shop "amazon"}]
               ["ingredients" "b" {:ingredient/shop "penny"}]]
              merges))
-      (is (= ["amazon" "penny"] (mapv specs/shop (:ingredients updated)))))))
+      (is (= ["amazon" "penny"] (mapv specs/shop (:ingredients updated)))))
+    (is (= {"a" {:ingredient/check-pantry? false}}
+           (sut/set-pantry-change {} default-item false)))
+    (is (= {}
+           (sut/set-pantry-change {"a" {:ingredient/check-pantry? false}} default-item true)))
+    (doseq [[from to choice] [[:ingredient-category/gewürze :ingredient-category/obst false]
+                              [:ingredient-category/obst :ingredient-category/gewürze true]]
+            :let [item {:ingredient/id "a" :ingredient/category from}
+                  draft {"a" {:ingredient/category to :ingredient/check-pantry? (not choice)}}]]
+      (is (= {"a" {:ingredient/category to :ingredient/check-pantry? choice}}
+             (sut/set-pantry-change draft item choice))))))

@@ -3,6 +3,7 @@
             [clojure.string :as str]
             [re-frame.core :refer [dispatch dispatch-sync subscribe]]
             [reagent.core :as r]
+            [tech.thomas-sojka.shopping-cards.ingredients :as ingredients]
             [tech.thomas-sojka.shopping-cards.specs :as specs]
             [tech.thomas-sojka.shopping-cards.sorting :as sorting]))
 
@@ -61,17 +62,20 @@
         (doall (map-indexed render-row items))
         (.-placeholder provided)]))]])
 
+(defn- filter-ingredients [ingredients query]
+  (let [q (ingredients/name-key query)]
+    (cond->> (sort-by :ingredient/name ingredients)
+      (not (str/blank? q))
+      (filter #(str/includes? (ingredients/name-key (:ingredient/name %)) q)))))
+
 (defn- category-row [ingredient changes saving? edit! options labels]
   (let [{:ingredient/keys [id name category]} ingredient
         fields (changes id)
-        chosen (or (:ingredient/category fields) (when (:ingredient/category-reviewed? ingredient) category))
+        chosen (or (:ingredient/category fields) category)
         pantry? (specs/check-pantry? (merge ingredient fields))
         shop (or (:ingredient/shop fields) (specs/shop ingredient))]
     [:li.order-row.category-row {:class (when fields "selected")}
-     [:div.order-name
-      [:strong name]
-      [:small (str "Bisher: " (or (labels category)
-                                  (some-> category cljs.core/name str/capitalize)))]]
+     [:div.order-name [:strong name]]
      [:select {:aria-label (str "Kategorie für " name)
                :disabled saving? :value (or (some-> chosen cljs.core/name) "")
                :on-change (fn [event]
@@ -79,84 +83,54 @@
                               (edit! (assoc changes id (merge fields
                                                               (assoc (sorting/category-fields ingredient next)
                                                                      :ingredient/check-pantry? pantry?))))))}
-      [:option {:value "" :disabled true} "Kategorie wählen …"]
+      (when-not chosen
+        [:option {:value "" :disabled true} "Kategorie wählen …"])
       (for [[key label] options]
         ^{:key key} [:option {:value (cljs.core/name key)} label])
       (when (and category (not (labels category)))
         [:option {:value (cljs.core/name category)} (str/capitalize (cljs.core/name category))])]
-     (when category
-       [:button.category-confirm
-        {:type "button" :disabled saving?
-         :aria-pressed (= chosen category)
-         :aria-label (str "Kategorie ist okay für " name)
-         :on-click #(edit! (assoc changes id (merge fields
-                                                    (assoc (sorting/category-fields ingredient category)
-                                                           :ingredient/check-pantry? pantry?))))}
-        "Kategorie ist okay"])
+     [:label.pantry-check
+      [:input.order-check {:type "checkbox" :checked pantry? :disabled saving?
+                           :on-change #(edit! (sorting/set-pantry-change changes ingredient (.. % -target -checked)))}]
+      "Vorräte prüfen"]
      [:select.shop-select
       {:aria-label (str "Laden für " name)
        :disabled saving? :value shop
        :on-change (fn [event]
                     (edit! (sorting/set-shop-change changes ingredient (.. event -target -value))))}
       (for [[key label] specs/shops]
-        ^{:key key} [:option {:value key} label])]
-     [:label.pantry-check
-      [:input.order-check {:type "checkbox" :checked pantry? :disabled (or saving? (nil? chosen))
-                           :on-change #(edit! (assoc changes id
-                                                    (merge fields
-                                                           (assoc (sorting/category-fields ingredient chosen)
-                                                                  :ingredient/check-pantry? (.. % -target -checked)))))}]
-      "Vorräte prüfen"]]))
+        ^{:key key} [:option {:value key} label])]]))
 
-(defn- review [ingredients changes saving? edit! show-reviewed? options]
+(defn- review [ingredients changes saving? edit! search options]
   (let [labels (into {} options)
-        pending (remove :ingredient/category-reviewed? ingredients)
-        matching (filter #(and (labels (:ingredient/category %))
-                               (not (changes (:ingredient/id %)))) pending)
-        visible (if @show-reviewed? (filter :ingredient/category-reviewed? ingredients) pending)]
-    [:<>
-     [:div.order-sections
-      [:button {:on-click #(swap! show-reviewed? not)}
-       (if @show-reviewed? (str "Offen (" (count pending) ")")
-           (str "Geprüfte anzeigen (" (- (count ingredients) (count pending)) ")"))]
-      (when (and (not @show-reviewed?) (seq matching))
-        [:button {:disabled saving?
-                  :on-click #(edit! (into changes (for [{:ingredient/keys [id category] :as item} matching]
-                                                   [id (merge (changes id) (sorting/category-fields item category))])))}
-         (str (count matching) " passende übernehmen")])]
-     (if (seq visible)
-       [:ul.order-list
-        (for [item (sort-by :ingredient/name visible)]
-          ^{:key (:ingredient/id item)} [category-row item changes saving? edit! options labels])]
-       [:p (if @show-reviewed? "Noch keine Kategorien gespeichert." "Alle Zutaten geprüft.")])]))
+        visible (filter-ingredients ingredients @search)]
+    (if (seq visible)
+      [:ul.order-list
+       (for [item visible]
+         ^{:key (:ingredient/id item)} [category-row item changes saving? edit! options labels])]
+      [:p "Keine passenden Zutaten gefunden."])))
 
-(defn- locations [ingredients changes saving? edit! show-assigned? options]
-  (let [assigned (filter :ingredient/kitchen-location ingredients)
-        pending (remove :ingredient/kitchen-location ingredients)
-        visible (if @show-assigned? assigned pending)]
-    [:<>
-     [:div.order-sections
-      [:button {:on-click #(swap! show-assigned? not)}
-       (if @show-assigned? (str "Ohne Ort (" (count pending) ")")
-           (str "Zugeordnete anzeigen (" (count assigned) ")"))]]
-     (if (seq visible)
-       [:ul.order-list
-        (for [{:ingredient/keys [id name kitchen-location]} (sort-by :ingredient/name visible)
-              :let [location (get-in changes [id :ingredient/kitchen-location] kitchen-location)]]
-          ^{:key id}
-          [:li.order-row.category-row {:class (when (changes id) "selected")}
-           [:div.order-name [:strong name]]
-           [:select {:aria-label (str "Küchenort für " name)
-                     :value (or location "") :disabled saving?
-                     :on-change (fn [event]
-                                  (let [next (.. event -target -value)]
-                                    (edit! (if (= next kitchen-location)
-                                             (dissoc changes id)
-                                             (assoc changes id {:ingredient/kitchen-location next})))))}
-            [:option {:value "" :disabled true} "Ort wählen …"]
-            (for [[key label] options]
-              ^{:key key} [:option {:value key} label])]])]
-       [:p (if @show-assigned? "Noch keine Orte gespeichert." "Alle Zutaten haben einen Ort.")])]))
+(defn- locations [ingredients changes saving? edit! search options]
+  (let [visible (filter-ingredients ingredients @search)]
+    (if (seq visible)
+      [:ul.order-list
+       (for [{:ingredient/keys [id name kitchen-location]} visible
+             :let [location (get-in changes [id :ingredient/kitchen-location] kitchen-location)]]
+         ^{:key id}
+         [:li.order-row.category-row {:class (when (changes id) "selected")}
+          [:div.order-name [:strong name]]
+          [:select {:aria-label (str "Küchenort für " name)
+                    :value (or location "") :disabled saving?
+                    :on-change (fn [event]
+                                 (let [next (.. event -target -value)]
+                                   (edit! (if (= next kitchen-location)
+                                            (dissoc changes id)
+                                            (assoc changes id {:ingredient/kitchen-location next})))))}
+           (when-not location
+             [:option {:value "" :disabled true} "Ort wählen …"])
+           (for [[key label] options]
+             ^{:key key} [:option {:value key} label])]])]
+      [:p "Keine passenden Zutaten gefunden."])))
 
 (defn- group-editor [groups kitchen? saving? edit!]
   [:<>
@@ -182,7 +156,7 @@
   (let [labels (map (comp str/lower-case str/trim second) groups)]
     (and (not-any? str/blank? labels) (apply distinct? labels))))
 
-(defn- editor [mode ingredients active sections show-reviewed? show-assigned?]
+(defn- editor [mode ingredients active sections search]
   (let [locations? (= mode "locations")
         kitchen? (or locations? (#{"kitchen" "kitchen-groups"} mode))
         review? (or locations? (= mode "categories"))
@@ -239,10 +213,10 @@
             label (when (and (not= mode key) (get drafts key)) " •")])])
       [:div.order-hint
        [:span (cond group-editor? (if kitchen? "Küche · Orte" "Einkauf · Kategorien")
-                    locations? (str "Küche · " (count (remove :ingredient/kitchen-location ingredients))
-                                    " ohne Ort · " (count draft) " ausgewählt")
-                    review? (str "Einkauf · " (count (remove :ingredient/category-reviewed? ingredients))
-                                 " offen · " (count draft) " ausgewählt")
+                    locations? (str "Küche · " (count ingredients) " Zutaten"
+                                    (when (seq draft) (str " · " (count draft) " geändert")))
+                    review? (str "Einkauf · " (count ingredients) " Zutaten"
+                                 (when (seq draft) (str " · " (count draft) " geändert")))
                     kitchen? "Küche · Reihenfolge je Ort"
                     :else "Einkauf · Reihenfolge je Kategorie")]
        [:span {:role "status"}
@@ -255,8 +229,16 @@
           (= result :saved) "Gespeichert ✓"
           group-editor? "Namen ändern, ziehen oder Pfeile nutzen"
           locations? "Ort wählen und speichern"
-          review? "Kategorie wählen und speichern"
+          review? "Kategorie, Laden oder Vorräte anpassen"
           :else "Ziehen oder Pfeile nutzen")]]
+      (when review?
+        [:div.order-sections
+         [:input.order-search
+          {:type "search"
+           :aria-label "Zutat suchen"
+           :placeholder "Zutat suchen …"
+           :value @search
+           :on-change #(reset! search (.. % -target -value))}]])
       (when-not (or review? group-editor?)
         [:div.order-sections
          [:select {:aria-label (if kitchen? "Ort anzeigen" "Kategorie anzeigen") :value (name category)
@@ -267,8 +249,8 @@
             ^{:key key} [:option {:value (name key)} (str label " (" (count (groups key)) ")")])]])]
      (cond
        group-editor? [group-editor ordered kitchen? saving? edit!]
-       locations? [locations ingredients (or draft {}) saving? edit! show-assigned? options]
-       review? [review ingredients (or draft {}) saving? edit! show-reviewed? options]
+       locations? [locations ingredients (or draft {}) saving? edit! search options]
+       review? [review ingredients (or draft {}) saving? edit! search options]
        (empty? ids) [:p (if kitchen? "Noch keine Zutaten an diesem Ort." "Noch keine Zutaten in dieser Kategorie.")]
        :else ^{:key (str mode category)} [sortable-list ids
                                            (fn [idx id]
@@ -281,8 +263,7 @@
 (defn main []
   (let [active (r/atom "categories")
         sections (r/atom {})
-        show-assigned? (r/atom false)
-        show-reviewed? (r/atom false)]
+        search (r/atom "")]
     (fn []
       (let [status @(subscribe [:orders/status])
             ingredients @(subscribe [:ingredients])]
@@ -292,4 +273,4 @@
            [:p {:role "alert"} "Laden fehlgeschlagen. Bitte Seite neu laden."]
            (not= status :ready) [:p "Zutaten werden geladen …"]
            (empty? ingredients) [:p "Keine Zutaten vorhanden."]
-           :else [editor @active ingredients active sections show-reviewed? show-assigned?])]))))
+           :else [editor @active ingredients active sections search])]))))
