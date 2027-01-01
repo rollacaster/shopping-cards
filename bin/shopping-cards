@@ -1,0 +1,143 @@
+#!/usr/bin/env node
+const { spawnSync } = require("node:child_process");
+const { createInterface } = require("node:readline/promises");
+const { initializeApp, deleteApp } = require("firebase/app");
+const { initializeAuth, inMemoryPersistence, connectAuthEmulator,
+  signInWithEmailAndPassword, signOut } = require("firebase/auth");
+const { getFirestore, connectFirestoreEmulator, collection, getDocs } = require("firebase/firestore/lite");
+
+const help = `Read Shopping Cards recipes.
+  shopping-cards login                     Sign in once with your Shopping Cards email and password
+  shopping-cards recipes --type dinner --json
+  shopping-cards recipes [--type lunch] [--json]
+  shopping-cards logout                    Remove the local session
+Without --type, list all recipes. Lunch and dinner follow the app's picker order.`;
+
+const service = "tech.thomas-sojka.shopping-cards.cli";
+const account = "firebase";
+function keychain(args, input) {
+  const result = spawnSync("/usr/bin/security", args, { input, encoding: "utf8" });
+  if (result.status === 44) return null;
+  if (result.status !== 0) throw new Error("Cannot access the Shopping Cards session in Keychain.");
+  return result.stdout.trim();
+}
+
+// Let Firebase refresh its own session. Pass the session through stdin to keep it out of argv.
+class KeychainPersistence extends inMemoryPersistence {
+  async _get() {
+    const session = keychain(["find-generic-password", "-s", service, "-a", account, "-w"]);
+    return session ? JSON.parse(Buffer.from(session, "base64").toString()) : null;
+  }
+
+  async _set(key, user) {
+    const session = Buffer.from(JSON.stringify(user)).toString("base64");
+    keychain(["-i"], `add-generic-password -U -s ${service} -a ${account} -w ${session}\n`);
+    if ((await this._get())?.stsTokenManager?.refreshToken !== user.stsTokenManager.refreshToken) {
+      throw new Error("Could not save the Shopping Cards session in Keychain.");
+    }
+  }
+
+  async _remove() {
+    keychain(["delete-generic-password", "-s", service, "-a", account]);
+  }
+}
+
+async function login(auth) {
+  if (!process.stdin.isTTY) throw new Error("Run shopping-cards login in a terminal.");
+  // Disable readline's own echo and let stty control the terminal.
+  const prompt = createInterface({ input: process.stdin, output: process.stderr, terminal: false });
+  try {
+    const email = await prompt.question("Email: ");
+    const stty = mode => spawnSync("/bin/stty", [mode], {
+      stdio: ["inherit", "pipe", "pipe"],
+      encoding: "utf8",
+    });
+    const terminal = stty("-g");
+    if (terminal.status !== 0 || stty("-echo").status !== 0) {
+      throw new Error("Could not hide password input.");
+    }
+    let password;
+    try {
+      password = await prompt.question("Password: ");
+    } finally {
+      stty(terminal.stdout.trim());
+      process.stderr.write("\n");
+    }
+    await signInWithEmailAndPassword(auth, email.trim(), password);
+  } finally {
+    prompt.close();
+  }
+}
+
+async function recipes(db, meal) {
+  const read = async name => (await getDocs(collection(db, name))).docs.map(doc => doc.data());
+  const [dishes, ingredients] = await Promise.all([read("recipes"), read("ingredients")]);
+  const names = new Map(ingredients.map(item => [item["ingredient/id"], item["ingredient/name"]]));
+  const order = [meal === "lunch" ? "fast" : "normal", meal === "lunch" ? "normal" : "fast",
+    "misc", "party-food", "rare"];
+  const rank = type => order.includes(type) ? order.indexOf(type) : order.length;
+  return dishes.filter(dish => !dish.deleted).map(dish => ({
+    id: dish["recipe/id"],
+    name: dish["recipe/name"],
+    type: dish["recipe/type"].replace(/^recipe-type\//, ""),
+    link: dish["recipe/link"],
+    rating: dish["recipe/rating"],
+    ingredients: (dish["recipe/cooked-with"] || []).map(item => {
+      const id = item["cooked-with/ingredient"];
+      return {
+        name: names.get(id) ?? id,
+        amount: item["cooked-with/amount"],
+        unit: item["cooked-with/unit"],
+        description: item["cooked-with/amount-desc"],
+      };
+    }),
+  })).sort((a, b) => rank(a.type) - rank(b.type) || a.name.localeCompare(b.name, "de"));
+}
+
+async function main() {
+  const [command, ...args] = process.argv.slice(2);
+  if (!command || command === "--help") return console.log(help);
+  const json = args.includes("--json");
+  const options = args.filter(arg => arg !== "--json");
+  const meal = options[1];
+  if (!["login", "logout", "recipes"].includes(command) ||
+      (command !== "recipes" && args.length) ||
+      (options.length && (options.length !== 2 || options[0] !== "--type" || !["dinner", "lunch"].includes(meal)))) {
+    throw new Error(help);
+  }
+
+  const demo = process.env.SHOPPING_CARDS_DEMO === "1";
+  const app = initializeApp(demo ? { projectId: "demo-shopping-cards", apiKey: "demo-shopping-cards" } :
+    { projectId: "shopping-cards-e24af", apiKey: "AIzaSyAXNnWku5rgm33z6FtDoJu-IEEf1Y7RC1I" });
+  try {
+    const auth = initializeAuth(app, { persistence: demo ? inMemoryPersistence : KeychainPersistence });
+    if (demo) connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
+    await auth.authStateReady();
+    if (command === "logout") {
+      await signOut(auth);
+      return console.log("Signed out.");
+    }
+    if (demo) await signInWithEmailAndPassword(auth, "demo@example.test", "local-demo");
+    else if (command === "login") await login(auth);
+    if (!auth.currentUser) throw new Error("Run shopping-cards login in a terminal first.");
+    const db = getFirestore(app);
+    if (demo) connectFirestoreEmulator(db, "127.0.0.1", 8081);
+    const dishes = await recipes(db, meal);
+    if (command === "login") return console.log(`Signed in. Found ${dishes.length} recipes.`);
+    if (json) return console.log(JSON.stringify(dishes));
+    for (const dish of dishes) {
+      console.log(dish.name, `(${dish.type})`);
+      for (const item of dish.ingredients) {
+        const quantity = item.description || [item.amount, item.unit].join(" ").trim();
+        console.log(" ", quantity, item.name);
+      }
+    }
+  } finally {
+    await deleteApp(app);
+  }
+}
+
+main().catch(error => {
+  console.error(error.code || error.message);
+  process.exitCode = 1;
+});
